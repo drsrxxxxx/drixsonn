@@ -26,6 +26,30 @@ jobs:
             exit 1
           fi
 
+      - name: Fix Android export config & GDScript errors
+        run: |
+          cd srixon
+          echo "=== Before fixing export_presets.cfg ==="
+          grep -n -E "gradle_build|export_format|package/" export_presets.cfg || true
+
+          sed -i 's/\r$//' export_presets.cfg
+          sed -i -E 's/^gradle_build\/min_sdk[[:space:]]*=.*/gradle_build\/min_sdk=""/' export_presets.cfg
+          sed -i -E 's/^gradle_build\/target_sdk[[:space:]]*=.*/gradle_build\/target_sdk=""/' export_presets.cfg
+          sed -i -E 's/^gradle_build\/use_gradle_build[[:space:]]*=.*/gradle_build\/use_gradle_build=false/' export_presets.cfg
+
+          echo "=== After fixing export_presets.cfg ==="
+          grep -n -E "gradle_build|export_format|package/" export_presets.cfg || true
+
+          if [ -f "scripts/ui/control_editor.gd" ]; then
+            sed -i -E '229s/var[[:space:]]+is_sel[[:space:]]*:=/var is_sel =/' scripts/ui/control_editor.gd
+          fi
+          if [ -f "scripts/world/game_world.gd" ]; then
+            sed -i -E '254s/var[[:space:]]+d[[:space:]]*:=/var d =/' scripts/world/game_world.gd
+          fi
+
+          echo "=== HOTBAR references check ==="
+          grep -n "HOTBAR" scripts/items/inventory.gd scripts/ui/hud.gd autoload/game_config.gd 2>/dev/null || true
+
       - name: Setup Godot templates & Android settings
         run: |
           mkdir -p "$HOME/.local/share/godot/export_templates"
@@ -58,6 +82,7 @@ jobs:
           mkdir -p build/android
           cd srixon
           godot --headless --export-debug "Android" ../build/android/SRIXON_v1.3.0.apk
+          ls -lh ../build/android/
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
